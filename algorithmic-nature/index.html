@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Algorithmic Botany</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a curious field guide: calm, precise, with a little wonder.
+   IDEA: a botanist's specimen sheet where the specimen grows live, stroke by stroke.
+   PICTURE: the plant itself, large on a white sheet, with a glowing cursor where the algorithm is drawing.
+   COLOUR and TYPE: forest-green field, white sheet, pollen-yellow accent; Fraunces titles, Inter text.
+   LAYOUT: green header band with specimen tabs; sheet + control column; how-it-works below. */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2ec,#0b130e);--card:light-dark(#fff,#111c15);--ink:light-dark(#15241b,#e4ede6);
+--mute:light-dark(#53675a,#9db3a4);--line:light-dark(#d5dfd6,#24362a);--band:light-dark(#173d2a,#0f2a1b);
+--acc:light-dark(#1f6b3f,#7fd08f);--accInk:light-dark(#fff,#0b130e);--pol:#f2b705;--soft:light-dark(#f3f7f2,#16241b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:650;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--band);color:#f4f8f2;padding-bottom:0}
+header h1{font-size:clamp(32px,5vw,52px);max-width:16ch}
+header p{max-width:62ch;color:#cfe0d3;margin:14px 0 26px;font-size:17px}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;font:inherit;font-size:15px;color:#e4efe6;background:transparent;border:0;border-radius:12px 12px 0 0;padding:12px 18px 14px;cursor:pointer;min-height:44px;text-align:left;line-height:1.25}
+.tabs button small{display:block;font-size:13px;color:#a9c4b0}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tabs button[aria-selected=true] small{color:var(--mute)}
+.tabs button:focus-visible,.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--pol);outline-offset:2px}
+main.band{padding-top:24px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.fig{position:relative;height:clamp(380px,66vh,760px)}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.cap{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+.bar{flex:1 1 140px;height:6px;background:var(--line);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.count{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.btn{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk);min-width:104px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.panel h2{font-size:26px}.kick{margin:0 0 6px;color:var(--mute);font-size:14px}
+.ctl{margin-top:14px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:500}
+.ctl output{font-variant-numeric:tabular-nums;color:var(--acc);font-weight:600;white-space:nowrap}
+input[type=range]{width:100%;height:30px;margin:2px 0 0;accent-color:var(--acc)}
+select,.txt{width:100%;font:inherit;font-size:16px;margin-top:6px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink)}
+textarea.txt{font-family:ui-monospace,Menlo,monospace;font-size:14px;resize:vertical}
+.sw{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px;font-weight:500;min-height:32px;cursor:pointer}
+.sw input{width:20px;height:20px;accent-color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font:inherit;font-size:13px;padding:6px 10px;min-height:34px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+.sep{border:0;border-top:1px solid var(--line);margin:20px 0 4px}
+.read{margin-top:18px;background:var(--soft);border-radius:12px;padding:14px;font-size:14px}
+.read h3{font-size:17px;margin-bottom:8px}
+.read dl{display:grid;grid-template-columns:auto auto;gap:4px 12px;margin:0}.read dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.read .note{color:var(--mute);margin:8px 0 0}
+.der div{margin-top:8px}.der code{display:block;font-size:12.5px;overflow-wrap:anywhere;color:var(--mute)}
+.mt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}.mt td,.mt th{padding:3px 4px;text-align:right}.mt th{color:var(--mute);font-weight:500}
+.sq{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+.explain{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px;margin-top:36px}
+.explain h3{font-size:22px;margin-bottom:10px}.explain p{margin:0 0 12px;max-width:65ch}
+.explain pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:13.5px;line-height:1.6;overflow-x:auto}
+.explain ul{margin:0;padding-left:20px}.explain li{margin-bottom:8px}
+footer{color:var(--mute);font-size:14px;padding-top:0}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}.explain{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fig{height:clamp(320px,58vh,520px)}.panel{padding:16px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1>How a few rules grow a garden</h1>
+    <p>Trees, flowers and ferns are built from repetition: the same step, done again and again at a smaller scale or a fixed angle. Each tab below is a classic algorithm that copies one of those patterns. Drag the sliders, then press Grow to watch it build the plant one step at a time.</p>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Algorithms"></nav>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <div class="stage">
+      <section class="sheet" aria-label="Drawing">
+        <div class="fig" id="fig"><canvas id="cv" aria-label="Generated plant"></canvas><canvas id="ov" aria-hidden="true"></canvas></div>
+        <div class="cap">
+          <button class="btn pri" id="play">Grow</button>
+          <button class="btn" id="fin">Show all</button>
+          <button class="btn" id="seed">New seed</button>
+          <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+          <span class="count" id="count"></span>
+        </div>
+      </section>
+      <aside class="panel">
+        <p class="kick" id="kick"></p>
+        <h2 id="ptitle"></h2>
+        <div id="ctrls"></div>
+        <hr class="sep">
+        <div class="ctl"><label for="gdur"><span>Growth time</span><output id="gdur-o"></output></label><input type="range" id="gdur" min="1" max="30" step="1"></div>
+        <label class="sw"><input type="checkbox" id="gauto"><span>Re-grow after each change</span></label>
+        <div class="read" id="read" aria-live="polite"></div>
+      </aside>
+    </div>
+    <section class="explain">
+      <div><h3>How it works</h3><div id="how"></div></div>
+      <div><h3>The rule</h3><pre id="rule"></pre></div>
+      <div><h3>Try this</h3><ul id="try"></ul></div>
+    </section>
+  </div>
+</main>
+<footer class="band"><div class="wrap">Algorithms after Lindenmayer &amp; Prusinkiewicz (<i>The Algorithmic Beauty of Plants</i>, 1990), Vogel (1979) and Barnsley (<i>Fractals Everywhere</i>, 1988). Everything is drawn live in your browser.</div></footer>
+
+<script>
+{
+const D2R=Math.PI/180,root=document.documentElement,$=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rng=seed=>{let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
+const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(a,b,t)=>{const A=hx(a),B=hx(b);return'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')+')'};
+const nf=n=>Math.round(n).toLocaleString('en');
+const dark=()=>root.dataset.theme==='dark'||(root.dataset.theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
+const pal=()=>dark()
+ ?{bg:'#111c15',ground:'rgba(255,255,255,.07)',bark:'#b08a6a',twig:'#8fc27a',leaf:'#5fb26c',leaf2:'#a3d886',bud:'#f2c14b',ice:'#8cc8e8',seedIn:'#6e4220',seedOut:'#e2ab5c',petal:'#f2b705',petal2:'#d48f00',fern:'#6fcf7f',maps:['#c9a27e','#6fcf7f','#5fb4e8','#f2a65a'],mark:'#f2c14b',lit:60}
+ :{bg:'#ffffff',ground:'rgba(23,61,42,.09)',bark:'#5b4030',twig:'#4f8a3c',leaf:'#3f8f4e',leaf2:'#86c06a',bud:'#d89a0a',ice:'#3d86b8',seedIn:'#3b2312',seedOut:'#a8742e',petal:'#f2b705',petal2:'#e09a00',fern:'#2f7d43',maps:['#7a5236','#2f8f4a','#2a78c2','#e07a1f'],mark:'#e0a000',lit:44};
+const bb=()=>({x0:1e9,x1:-1e9,y0:1e9,y1:-1e9});
+const ext=(b,x,y,r=0)=>{if(x-r<b.x0)b.x0=x-r;if(x+r>b.x1)b.x1=x+r;if(y-r<b.y0)b.y0=y-r;if(y+r>b.y1)b.y1=y+r};
+
+/* ---------- 1. Recursive tree ---------- */
+const tree={
+ tab:'Recursive tree',sub:'recursion',kick:'Specimen 1 · a function that calls itself',unit:'branches',ground:true,
+ controls:[
+  {k:'depth',l:'Generations',t:'range',min:1,max:13,step:1},
+  {k:'kids',l:'Branches per fork',t:'range',min:1,max:4,step:1},
+  {k:'angle',l:'Fork angle θ',t:'range',min:0,max:90,step:1,u:'°'},
+  {k:'ratio',l:'Length ratio r',t:'range',min:.5,max:.86,step:.01},
+  {k:'asym',l:'Lean of each fork',t:'range',min:-30,max:30,step:1,u:'°'},
+  {k:'jit',l:'Randomness',t:'range',min:0,max:1,step:.01},
+  {k:'wind',l:'Wind',t:'range',min:-1,max:1,step:.01},
+  {k:'width',l:'Trunk thickness',t:'range',min:.02,max:.2,step:.005},
+  {k:'leaves',l:'Leaves at the tips',t:'check'}],
+ p:{depth:10,kids:2,angle:24,ratio:.74,asym:4,jit:.35,wind:.15,width:.09,leaves:true,seed:7,dur:5},
+ build(p){
+  const r=rng(p.seed),S=[],A=p.angle*D2R,As=p.asym*D2R,n=p.kids;
+  let depth=p.depth;const geo=d=>n===1?d:(n**d-1)/(n-1);while(depth>1&&geo(depth)>120000)depth--;
+  const lr=.013/(1-p.ratio);
+  const go=(x,y,a,len,w,d,t)=>{
+   const x2=x+Math.cos(a)*len,y2=y+Math.sin(a)*len;S.push({x1:x,y1:y,x2,y2,w,d,t});
+   if(d>=depth){if(p.leaves)S.push({leaf:1,x:x2,y:y2,a,t:t+len,c:r()});return}
+   for(let i=0;i<n;i++){
+    if(d>1&&r()<p.jit*.15)continue;
+    const f=n===1?0:i/(n-1)*2-1;
+    const na=a+f*A+As+(r()-.5)*p.jit*.9-p.wind*.1*(.4+d/depth);
+    go(x2,y2,na,len*p.ratio*(1+(r()-.5)*p.jit*.45),w*.7,d+1,t+len)}};
+  go(0,0,Math.PI/2,1,p.width,1,0);
+  S.sort((a,b)=>a.t-b.t);
+  const b=bb();for(const s of S)s.leaf?ext(b,s.x,s.y,lr*1.7):(ext(b,s.x1,s.y1),ext(b,s.x2,s.y2));
+  const ts=S.map(s=>s.t),tmax=ts[ts.length-1]||1;
+  return{n:S.length,b,depth,leaves:S.filter(s=>s.leaf).length,
+   at(f){let lo=0,hi=ts.length;const v=f*tmax;while(lo<hi){const m=lo+hi>>1;ts[m]<=v?lo=m+1:hi=m}return lo},
+   tip(i){const s=S[i];return s.leaf?[s.x,s.y]:[s.x2,s.y2]},
+   draw(c,T,i0,i1,P){
+    const cols=[];for(let d=0;d<=depth;d++)cols[d]=mix(P.bark,P.twig,Math.pow(Math.max(0,d-1)/Math.max(1,depth-1),1.5));
+    c.lineCap='round';
+    for(let i=i0;i<i1;i++){const s=S[i];
+     if(s.leaf){c.fillStyle=s.c<.5?P.leaf:P.leaf2;c.beginPath();c.ellipse(T.x(s.x),T.y(s.y),Math.max(1.8,lr*1.7*T.s),Math.max(1.1,lr*T.s),-s.a,0,7);c.fill()}
+     else{c.strokeStyle=cols[s.d];c.lineWidth=Math.max(.6,s.w*T.s);c.beginPath();c.moveTo(T.x(s.x1),T.y(s.y1));c.lineTo(T.x(s.x2),T.y(s.y2));c.stroke()}}}}},
+ readout(p,M){const n=p.kids,cap=M.depth<p.depth;
+  return`<h3>Live numbers</h3><dl><dt>Generations drawn</dt><dd>${M.depth}</dd><dt>Branch segments</dt><dd>${nf(M.n-M.leaves)}</dd><dt>Leaves</dt><dd>${nf(M.leaves)}</dd><dt>Twigs if perfect, n<sup>k−1</sup></dt><dd>${nf(n**(M.depth-1))}</dd><dt>Height limit, 1/(1−r)</dt><dd>${(1/(1-p.ratio)).toFixed(2)}× trunk</dd></dl>`+
+  (cap?`<p class="note">Capped at ${M.depth} generations to keep your browser responsive.</p>`:`<p class="note">Each generation multiplies the branch count by ${n}, but the lengths shrink by ${p.ratio}, so the tree stays a finite size.</p>`)},
+ how:`<p>The whole tree is one short function. It draws a branch, and at the tip of that branch it calls itself several times: smaller, and turned to each side. Those calls do the same, and so on, until the chosen number of generations is reached.</p><p>Two numbers do most of the work. The fork angle θ sets how open the crown is. The length ratio r sets how quickly branches shrink: lengths go 1, r, r², r³…, a geometric series, so even an infinite tree would never be taller than 1/(1−r). A little randomness and wind break the perfect symmetry, and that is what makes it look alive rather than computed.</p>`,
+ rule:'branch(x, y, angle, length, k):\n  draw a line of that length\n  if k = 0: put a leaf, stop\n  for each child i of n:\n    turn  angle ± θ  (+ lean, + noise)\n    branch(tip, new angle,\n           r × length, k − 1)',
+ try:['Set randomness, wind and lean to 0 for a perfectly symmetric fractal.','Fork angle 90° and ratio 0.71 gives an H-tree, the shape used to wire computer chips.','Branches per fork 1, lean 15°: a single stem curls into a fern fiddlehead spiral.','Branches 3, angle 35°, randomness 0.6 for an old oak.']
+};
+
+/* ---------- 2. L-system ---------- */
+const LP={
+ plant:{axiom:'X',rules:'X=F+[[X]-X]-F[-FX]+X\nF=FF',angle:25,iter:6,heading:65,tint:''},
+ bush:{axiom:'F',rules:'F=FF+[+F-F-F]-[-F+F+F]',angle:22.5,iter:4,heading:90,tint:''},
+ twig:{axiom:'X',rules:'X=F[+X]F[-X]+X\nF=FF',angle:20,iter:7,heading:90,tint:''},
+ weed:{axiom:'F',rules:'F=F[+F]F[-F]F',angle:25.7,iter:5,heading:90,tint:''},
+ sea:{axiom:'F',rules:'F=F[+F]F[-F][F]',angle:20,iter:5,heading:90,tint:''},
+ snow:{axiom:'F--F--F',rules:'F=F+F--F+F',angle:60,iter:4,heading:0,tint:'ice'}};
+const lsys={
+ tab:'L-system plant',sub:'string rewriting',kick:'Specimen 2 · a grammar that grows',unit:'turtle steps',ground:true,
+ controls:[
+  {k:'preset',l:'Starting rules',t:'select',opts:[['plant','Fractal plant'],['bush','Bush'],['twig','Twig'],['weed','Weed'],['sea','Seaweed'],['snow','Koch snowflake (ice crystal)'],['custom','Your own rules']]},
+  {k:'iter',l:'Generations of rewriting',t:'range',min:0,max:8,step:1},
+  {k:'angle',l:'Turn angle δ',t:'range',min:0,max:120,step:.5,u:'°'},
+  {k:'heading',l:'Starting direction',t:'range',min:0,max:180,step:1,u:'°'},
+  {k:'jit',l:'Angle randomness',t:'range',min:0,max:1,step:.01},
+  {k:'width',l:'Stem thickness',t:'range',min:.5,max:6,step:.1,u:' px'},
+  {k:'buds',l:'Buds where a branch ends',t:'check'},
+  {k:'axiom',l:'Axiom (start string)',t:'text'},
+  {k:'rules',l:'Rules, one per line',t:'area'}],
+ p:Object.assign({preset:'plant',jit:0,width:2.4,buds:true,seed:3,dur:7},LP.plant),
+ build(p){
+  const rules={};p.rules.split(/[\n;,]+/).forEach(l=>{const m=l.match(/^\s*(\S)\s*(?:=|->|→)\s*(.*?)\s*$/);if(m)rules[m[1]]=m[2].replace(/\s+/g,'')});
+  let s=p.axiom.replace(/\s+/g,'')||'F';const gens=[s],LIM=400000;let capped=false;
+  for(let i=0;i<p.iter;i++){const parts=[];let len=0;
+   for(const ch of s){const rep=rules[ch]??ch;parts.push(rep);len+=rep.length;if(len>LIM){capped=true;break}}
+   if(capped)break;s=parts.join('');gens.push(s)}
+  const r=rng(p.seed),A=p.angle*D2R,S=[],st=[];let x=0,y=0,a=p.heading*D2R,d=0,maxD=0,drew=false;
+  const turn=sg=>{a+=sg*A*(1+(r()-.5)*p.jit)};
+  for(const ch of s){
+   if(ch==='F'||ch==='G'){const nx=x+Math.cos(a),ny=y+Math.sin(a);S.push({x1:x,y1:y,x2:nx,y2:ny,d});x=nx;y=ny;drew=true}
+   else if(ch==='f'){x+=Math.cos(a);y+=Math.sin(a)}
+   else if(ch==='+')turn(1);else if(ch==='-')turn(-1);else if(ch==='|')a+=Math.PI;
+   else if(ch==='['){st.push([x,y,a,d]);d++;if(d>maxD)maxD=d;drew=false}
+   else if(ch===']'){if(p.buds&&drew)S.push({bud:1,x,y,d});drew=false;const q=st.pop();if(q)[x,y,a,d]=q}}
+  const b=bb();for(const q of S)q.bud?ext(b,q.x,q.y):(ext(b,q.x1,q.y1),ext(b,q.x2,q.y2));if(!S.length)ext(b,0,0,1);
+  const W0=p.width,tint=p.tint;
+  return{n:S.length,b,gens,capped,rules,
+   tip(i){const q=S[i];return q.bud?[q.x,q.y]:[q.x2,q.y2]},
+   draw(c,T,i0,i1,P){
+    const cols=[];for(let k=0;k<=maxD;k++)cols[k]=tint==='ice'?P.ice:mix(P.bark,P.twig,maxD?Math.min(1,k/maxD*1.3):1);
+    c.lineCap='round';c.lineJoin='round';let cd=-1;
+    for(let i=i0;i<i1;i++){const q=S[i];
+     if(q.bud){if(cd>=0)c.stroke();cd=-1;c.fillStyle=P.bud;c.beginPath();c.arc(T.x(q.x),T.y(q.y),Math.max(1.6,W0*.8),0,7);c.fill();continue}
+     if(q.d!==cd){if(cd>=0)c.stroke();cd=q.d;c.strokeStyle=cols[cd];c.lineWidth=Math.max(.5,W0*Math.pow(.78,cd));c.beginPath()}
+     c.moveTo(T.x(q.x1),T.y(q.y1));c.lineTo(T.x(q.x2),T.y(q.y2))}
+    if(cd>=0)c.stroke()}}},
+ readout(p,M){const g=M.gens,last=g[g.length-1],show=g.slice(0,5);
+  return`<h3>The string, generation by generation</h3><div class="der">`+show.map((s,i)=>`<div><b>n=${i}</b> · ${nf(s.length)} symbols<code>${esc(s.slice(0,150))}${s.length>150?'…':''}</code></div>`).join('')+
+  (g.length>5?`<div><b>n=${g.length-1}</b> · ${nf(last.length)} symbols</div>`:'')+`</div><p class="note">${nf(M.n)} drawing steps for the turtle.${M.capped?` Rewriting stopped at generation ${g.length-1}: the next one would pass 400,000 symbols.`:''}</p>`},
+ how:`<p>In 1968 the biologist Aristid Lindenmayer described how plants grow as text rewriting. You start with a short string (the axiom). Every generation, each symbol is replaced at the same time by its rule, so the string grows like a population of cells dividing.</p><p>Then a “turtle” reads the final string and draws it: <b>F</b> means step forward drawing a line, <b>+</b> and <b>−</b> mean turn by δ, <b>[</b> means remember where you are, and <b>]</b> means jump back there. The brackets are what create branches. Symbols like X draw nothing; they only steer how the string grows. Edit the rules on the right and the plant changes immediately.</p>`,
+ rule:'',
+ try:['Fractal plant, drag the turn angle slowly from 15° to 35°.','Raise generations one at a time and watch the symbol count multiply.','Bush with randomness 0.3 makes every branch unique.','Write your own: axiom F, rule F=F[+F]F[-F][F], angle 30°.']
+};
+
+/* ---------- 3. Sunflower (phyllotaxis) ---------- */
+const PHI_ANGLE=360*(1-2/(1+Math.sqrt(5)));
+const sun={
+ tab:'Sunflower head',sub:'the golden angle',kick:'Specimen 3 · one angle, repeated',unit:'florets',ground:false,
+ controls:[
+  {k:'n',l:'Number of seeds',t:'range',min:50,max:3000,step:10},
+  {k:'alpha',l:'Turn between seeds α',t:'range',min:100,max:170,step:.001,u:'°'},
+  {k:'alpha',l:'Jump to',t:'chips',opts:[[PHI_ANGLE,'Golden 137.508°'],[137.3,'137.3°'],[137.7,'137.7°'],[135,'135°'],[144,'144° (2/5)'],[120,'120° (1/3)']]},
+  {k:'size',l:'Seed size',t:'range',min:.2,max:1.4,step:.01},
+  {k:'col',l:'Colour the seeds by',t:'select',opts:[['grad','Age (plain)'],['order','Order of birth'],['8','8 spirals'],['13','13 spirals'],['21','21 spirals'],['34','34 spirals'],['55','55 spirals']]},
+  {k:'petals',l:'Petals',t:'check'},
+  {k:'petalN',l:'Number of petals',t:'range',min:5,max:89,step:1}],
+ p:{n:900,alpha:PHI_ANGLE,size:.85,col:'grad',petals:true,petalN:34,seed:1,dur:6},
+ build(p){
+  const S=[],al=p.alpha*D2R,N=p.n,R=Math.sqrt(N),rad=.95*p.size,b=bb();
+  if(p.petals){const K=p.petalN;for(let k=0;k<K;k++){const row=k%2,len=R*(row?.5:.62);S.push({pet:1,th:k*PHI_ANGLE*D2R,r0:R*(.95-row*.05),len,w:Math.min(len*.32,Math.PI*2*R/K*.55),row})}ext(b,0,0,R*1.62)}
+  for(let n=1;n<=N;n++){const rr=Math.sqrt(n),th=n*al,x=rr*Math.cos(th),y=rr*Math.sin(th),sz=rad*(.7+.45*n/N);S.push({x,y,n,sz});ext(b,x,y,sz)}
+  const col=p.col;
+  return{n:S.length,b,
+   tip(i){const q=S[i];return q.pet?[Math.cos(q.th)*(q.r0+q.len/2),Math.sin(q.th)*(q.r0+q.len/2)]:[q.x,q.y]},
+   draw(c,T,i0,i1,P){
+    for(let i=i0;i<i1;i++){const q=S[i];
+     if(q.pet){const m=q.r0+q.len/2;c.fillStyle=q.row?P.petal2:P.petal;c.beginPath();c.ellipse(T.x(Math.cos(q.th)*m),T.y(Math.sin(q.th)*m),q.len/2*T.s,q.w*T.s,-q.th,0,7);c.fill();continue}
+     const t=q.n/N;c.fillStyle=col==='grad'?mix(P.seedIn,P.seedOut,Math.sqrt(t)):col==='order'?`hsl(${t*300},62%,${P.lit+6}%)`:`hsl(${(q.n%+col)/+col*360},62%,${P.lit+4}%)`;
+     c.beginPath();c.arc(T.x(q.x),T.y(q.y),Math.max(.8,q.sz*T.s),0,7);c.fill()}}}},
+ readout(p){
+  const x=p.alpha/360,cv=[];let y=x,h1=1,h0=0,k1=0,k0=1;
+  for(let i=0;i<24;i++){const a=Math.floor(y),h=a*h1+h0,k=a*k1+k0;h0=h1;h1=h;k0=k1;k1=k;if(k>400)break;if(h>0)cv.push([h,k]);const f=y-a;if(f<1e-9)break;y=1/f}
+  let arms=null;for(const [h,k] of cv)if(p.n*Math.abs(x-h/k)<.5){arms=[h,k];break}
+  const err=arms?Math.abs(x-arms[0]/arms[1])*p.n:1,dG=p.alpha-PHI_ANGLE;
+  return`<h3>Live numbers</h3><dl><dt>α as a fraction of a turn</dt><dd>${x.toFixed(5)}</dd><dt>Golden angle</dt><dd>${PHI_ANGLE.toFixed(3)}°</dd><dt>Your offset from it</dt><dd>${(dG>=0?'+':'−')+Math.abs(dG).toFixed(3)}°</dd><dt>Visible arms at the rim</dt><dd>${arms?arms[1]:'—'}</dd></dl>`+
+  `<p class="note">Fractions that approximate α: ${cv.slice(0,8).map(([h,k])=>h+'/'+k).join(', ')}. The denominators are the spiral counts you can see.${arms&&err<.06?` α is almost exactly ${arms[0]}/${arms[1]} of a turn, so seeds stack into ${arms[1]} straight spokes and leave gaps.`:''}</p>`},
+ how:`<p>A sunflower makes its seeds one at a time at the centre of the head. Each new seed appears turned by a fixed angle α from the last one, and older seeds get pushed outward. Helmut Vogel's 1979 model puts seed n at angle n·α and distance √n from the centre; the square root keeps every seed's share of area the same.</p><p>The best angle is the golden angle, 137.508°, which is 360° divided by the golden ratio φ squared. φ is the number hardest to approximate with fractions, so no seed ever lines up neatly behind an earlier one and the head packs with no gaps. Change α by a tenth of a degree and the seeds collapse into spokes. The spirals you see come in Fibonacci numbers (13, 21, 34, 55) because the best fractions for φ are ratios of Fibonacci numbers.</p>`,
+ rule:'for n = 1, 2, 3, … N:\n  angle  θ = n × α\n  radius r = c × √n\n  put a seed at\n    (r·cos θ, r·sin θ)\n\nα = 360° × (1 − 1/φ)\n  ≈ 137.508°',
+ try:['Colour by 21 or 34 spirals: each colour traces one spiral arm.','Press 137.3° or 137.7°, then the golden angle: a tiny change, a different flower.','Slowly drag α near 144° to see 5 spokes form (144° is exactly 2/5 of a turn).','Set seeds to 3,000 and colour by 55 spirals.']
+};
+
+/* ---------- 4. Barnsley fern ---------- */
+const fern={
+ tab:'Barnsley fern',sub:'the chaos game',kick:'Specimen 4 · four maps and a dice',unit:'points',ground:false,
+ controls:[
+  {k:'n',l:'Points',t:'range',min:2000,max:200000,step:1000},
+  {k:'taper',l:'Taper of the frond (map 2 scale)',t:'range',min:.7,max:.9,step:.005},
+  {k:'lean',l:'Curl (map 2 rotation)',t:'range',min:-8,max:8,step:.1,u:'°'},
+  {k:'leaf',l:'Leaflet size (maps 3 and 4)',t:'range',min:.4,max:1.4,step:.01},
+  {k:'spread',l:'Leaflet angle',t:'range',min:-25,max:25,step:.5,u:'°'},
+  {k:'byMap',l:'Colour each point by the map that placed it',t:'check'}],
+ p:{n:80000,taper:.85,lean:-2.7,leaf:1,spread:0,byMap:false,seed:11,dur:8},
+ maps(p){
+  const th=p.lean*D2R,s=p.taper,R=(d,[a,b,c,e])=>{const C=Math.cos(d),S=Math.sin(d);return[(C*a-S*c)*p.leaf,(C*b-S*e)*p.leaf,(S*a+C*c)*p.leaf,(S*b+C*e)*p.leaf]};
+  const dl=p.spread*D2R;
+  return[[0,0,0,.16,0,0,.01],[s*Math.cos(th),-s*Math.sin(th),s*Math.sin(th),s*Math.cos(th),0,1.6,.85],[...R(dl,[.2,-.26,.23,.22]),0,1.6,.07],[...R(-dl,[-.15,.28,.26,.24]),0,.44,.07]]},
+ build(p){
+  const N=p.n,X=new Float32Array(N*2),Mi=new Uint8Array(N),r=rng(p.seed),F=this.maps(p),b=bb();let x=0,y=0;
+  for(let i=-20;i<N;i++){const u=r(),m=u<.01?0:u<.86?1:u<.93?2:3,t=F[m],nx=t[0]*x+t[1]*y+t[4],ny=t[2]*x+t[3]*y+t[5];x=nx;y=ny;
+   if(i>=0){X[2*i]=x;X[2*i+1]=y;Mi[i]=m;ext(b,x,y)}}
+  const by=p.byMap,ps=N>60000?1.1:1.6;
+  return{n:N,b,F,
+   tip(i){return[X[2*i],X[2*i+1]]},
+   draw(c,T,i0,i1,P){let last='';
+    for(let i=i0;i<i1;i++){const m=Mi[i],col=by||m===0?P.maps[m]:P.fern;if(col!==last){c.fillStyle=col;last=col}c.fillRect(T.x(X[2*i])-ps/2,T.y(X[2*i+1])-ps/2,ps,ps)}}}},
+ readout(p,M,P){const nm=['Stem','Whole frond','Left leaflet','Right leaflet'];
+  return`<h3>The four maps</h3><table class="mt"><tr><th></th><th>a</th><th>b</th><th>c</th><th>d</th><th>f</th><th>p</th></tr>`+
+  M.F.map((t,i)=>`<tr><th style="text-align:left"><span class="sq" style="background:${P.maps[i]}"></span>${nm[i]}</th>${[0,1,2,3,5].map(j=>`<td>${t[j].toFixed(2)}</td>`).join('')}<td>${Math.round(t[6]*100)}%</td></tr>`).join('')+
+  `</table><p class="note">28 numbers (e = 0 everywhere) are the entire description of this fern.</p>`},
+ how:`<p>Michael Barnsley's fern is drawn by a game of chance. Start with a single point. Roll a weighted die, pick one of four simple maps (each one stretches, rotates and shifts the plane), move the point with it, and put a dot there. Repeat tens of thousands of times.</p><p>The dots are scattered at random, yet the same fern always appears, because the fern is the one shape that each map turns into a part of itself. Map 2 shrinks the whole fern a little and moves it up: that is the next frond. Maps 3 and 4 turn the whole fern into the bottom-left and bottom-right leaflets. Map 1 squashes it into the stem. So every leaflet is a small copy of the fern. Switch on map colours to see which map placed each dot.</p>`,
+ rule:'repeat:\n  pick map i with chance pᵢ\n  x′ = a·x + b·y + e\n  y′ = c·x + d·y + f\n  plot (x′, y′)\n\nstem 1% · frond 85%\nleft 7% · right 7%',
+ try:['Turn on map colours, then press Grow: the fern appears everywhere at once, not from the bottom up.','Curl to −6°: the frond bends like a fiddlehead about to open.','Leaflet size 0.6 and taper 0.88 for a delicate tree-fern.','Set points to 2,000 to see how few dots already suggest the shape.']
+};
+
+const SPECS={tree,lsys,sun,fern},ORDER=['tree','lsys','sun','fern'];
+lsys.ruleFor=p=>`axiom: ${p.axiom}\n${p.rules}\n\nF  draw forward\n+  turn left δ\n−  turn right δ\n[  save position\n]  return to it`;
+
+/* ---------- UI ---------- */
+const cv=$('#cv'),ov=$('#ov'),fig=$('#fig'),ctx=cv.getContext('2d'),octx=ov.getContext('2d'),ctrls=$('#ctrls');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cur='tree',spec=tree,M=null,T=null,P=pal(),W=0,H=0,shown=0,playing=false,t0=0,pf=0,raf=0,auto=!reduced;
+const dec=c=>{const s=String(c.step);return s.includes('.')?s.split('.')[1].length:0};
+const fmt=(c,v)=>(+v).toFixed(Math.min(dec(c),3))+(c.u||'');
+
+$('#tabs').innerHTML=ORDER.map(k=>`<button role="tab" id="tab-${k}" aria-selected="false" data-tab="${k}">${SPECS[k].tab}<small>${SPECS[k].sub}</small></button>`).join('');
+
+function renderCtrls(){const p=spec.p;
+ ctrls.innerHTML=spec.controls.map(c=>{const id=`c-${cur}-${c.k}`,v=p[c.k];
+  if(c.t==='range')return`<div class="ctl"><label for="${id}"><span>${c.l}</span><output id="${id}-o">${fmt(c,v)}</output></label><input type="range" id="${id}" data-k="${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${v}"></div>`;
+  if(c.t==='check')return`<label class="sw"><input type="checkbox" id="${id}" data-k="${c.k}"${v?' checked':''}><span>${c.l}</span></label>`;
+  if(c.t==='select')return`<div class="ctl"><label for="${id}">${c.l}</label><select id="${id}" data-k="${c.k}">${c.opts.map(o=>`<option value="${o[0]}"${o[0]==v?' selected':''}>${o[1]}</option>`).join('')}</select></div>`;
+  if(c.t==='chips')return`<div class="chips" aria-label="${c.l}">${c.opts.map(o=>`<button class="chip" data-chip="${c.k}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`;
+  if(c.t==='text')return`<div class="ctl"><label for="${id}">${c.l}</label><input class="txt" id="${id}" data-k="${c.k}" spellcheck="false" autocomplete="off" value="${esc(v)}"></div>`;
+  return`<div class="ctl"><label for="${id}">${c.l}</label><textarea class="txt" id="${id}" data-k="${c.k}" rows="3" spellcheck="false">${esc(v)}</textarea></div>`}).join('');
+ $('#gdur').value=p.dur;$('#gdur-o').textContent=p.dur+' s'}
+
+function fit(){const dpr=window.devicePixelRatio||1;W=fig.clientWidth;H=fig.clientHeight;
+ for(const c of[cv,ov]){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);c.getContext('2d').setTransform(dpr,0,0,dpr,0,0)}
+ if(M)xform()}
+function xform(){const b=M.b,m=Math.max(18,Math.min(W,H)*.06),bw=Math.max(b.x1-b.x0,1e-6),bh=Math.max(b.y1-b.y0,1e-6),s=Math.min((W-2*m)/bw,(H-2*m)/bh),ox=(W-bw*s)/2,oy=spec.ground?m:(H-bh*s)/2;
+ T={s,x:x=>ox+(x-b.x0)*s,y:y=>H-oy-(y-b.y0)*s}}
+function paintBg(){ctx.fillStyle=P.bg;ctx.fillRect(0,0,W,H);
+ if(spec.ground&&M){const gx=T.x(0),gy=T.y(0),rx=Math.min(W*.42,Math.max(60,(M.b.x1-M.b.x0)*T.s*.45));ctx.fillStyle=P.ground;ctx.beginPath();ctx.ellipse(gx,gy+2,rx,Math.max(6,rx*.07),0,0,7);ctx.fill()}}
+function redraw(){if(!M||!W)return;paintBg();M.draw(ctx,T,0,shown,P);marker();prog()}
+function prog(){$('#bar').style.width=(M.n?shown/M.n*100:100)+'%';$('#count').textContent=`${nf(shown)} / ${nf(M.n)} ${spec.unit}`;
+ $('#play').textContent=playing?'Pause':(shown<M.n&&shown>0?'Resume':'Grow')}
+function marker(){octx.clearRect(0,0,W,H);if(!playing||shown<1)return;const [x,y]=M.tip(shown-1),X=T.x(x),Y=T.y(y);
+ octx.fillStyle=P.mark;octx.globalAlpha=.25;octx.beginPath();octx.arc(X,Y,11,0,7);octx.fill();octx.globalAlpha=1;octx.beginPath();octx.arc(X,Y,4.5,0,7);octx.fill()}
+function rebuild(grow){M=spec.build(spec.p);xform();
+ $('#read').innerHTML=spec.readout(spec.p,M,P);if(spec.ruleFor)$('#rule').textContent=spec.ruleFor(spec.p);
+ if(grow)start();else{stop();shown=M.n;redraw()}}
+function start(){cancelAnimationFrame(raf);shown=0;pf=0;playing=true;paintBg();t0=performance.now();raf=requestAnimationFrame(tick)}
+function stop(){playing=false;cancelAnimationFrame(raf)}
+function tick(now){if(!playing)return;const f=Math.min(1,(now-t0)/(spec.p.dur*1000));pf=f;
+ let tg=f>=1?M.n:Math.min(M.n,M.at?M.at(f):Math.ceil(f*M.n));
+ if(tg>shown){M.draw(ctx,T,shown,tg,P);shown=tg}
+ if(shown>=M.n)playing=false;marker();prog();if(playing)raf=requestAnimationFrame(tick)}
+
+function show(k){if(!SPECS[k])k='tree';stop();cur=k;spec=SPECS[k];
+ for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===k);
+ $('#kick').textContent=spec.kick;$('#ptitle').textContent=spec.tab;$('#how').innerHTML=spec.how;
+ $('#rule').textContent=spec.ruleFor?spec.ruleFor(spec.p):spec.rule;$('#try').innerHTML=spec.try.map(t=>`<li>${t}</li>`).join('');
+ renderCtrls();rebuild(!reduced)}
+
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){if(location.hash!=='#'+b.dataset.tab)location.hash=b.dataset.tab;else show(b.dataset.tab)}});
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+ctrls.addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)return;const c=spec.controls.find(c=>c.k===k&&c.t!=='chips'),p=spec.p;
+ const v=el.type==='checkbox'?el.checked:c.t==='range'?+el.value:el.value;p[k]=v;
+ if(c.t==='range')$('#'+el.id+'-o').textContent=fmt(c,v);
+ if(k==='preset'&&v!=='custom'){Object.assign(p,LP[v]);renderCtrls()}
+ if(c.t==='text'||c.t==='area'){p.preset='custom';p.tint='';const s=ctrls.querySelector('[data-k=preset]');if(s)s.value='custom'}
+ rebuild((c.t==='select'||c.t==='check')&&auto)});
+ctrls.addEventListener('change',e=>{const el=e.target;if(el.dataset.k&&auto&&(el.type==='range'||el.classList.contains('txt')))start()});
+ctrls.addEventListener('click',e=>{const b=e.target.closest('[data-chip]');if(!b)return;const k=b.dataset.chip,v=+b.dataset.v;spec.p[k]=v;
+ const s=$(`#c-${cur}-${k}`);if(s){s.value=v;$(`#c-${cur}-${k}-o`).textContent=fmt(spec.controls.find(c=>c.k===k),v)}rebuild(auto)});
+$('#play').addEventListener('click',()=>{if(playing){stop();prog();marker()}else if(shown>0&&shown<M.n){playing=true;t0=performance.now()-pf*spec.p.dur*1000;raf=requestAnimationFrame(tick)}else start()});
+$('#fin').addEventListener('click',()=>{stop();shown=M.n;redraw()});
+$('#seed').addEventListener('click',()=>{spec.p.seed=Math.random()*1e9|0;rebuild(true)});
+$('#gdur').addEventListener('input',e=>{const v=+e.target.value,old=spec.p.dur;spec.p.dur=v;$('#gdur-o').textContent=v+' s';if(playing)t0=performance.now()-pf*v*1000});
+$('#gauto').checked=auto;$('#gauto').addEventListener('change',e=>{auto=e.target.checked});
+const ro=new ResizeObserver(()=>{fit();redraw()});ro.observe(fig);
+const retheme=()=>{P=pal();if(M){$('#read').innerHTML=spec.readout(spec.p,M,P);redraw()}};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',retheme);
+const tmo=new MutationObserver(retheme);tmo.observe(root,{attributes:true,attributeFilter:['data-theme']});
+fit();show(location.hash.slice(1)||'tree');
+}
+</script>
+</body>
+</html>
